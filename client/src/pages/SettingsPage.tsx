@@ -6,6 +6,7 @@ export function SettingsPage(props: {
   userName: string;
   userEmail: string;
   forwardTo: string | null;
+  reportTo: string | null;
   destinations: string[];
   destinationsMessage: string | null;
   theme: ThemeChoice;
@@ -13,13 +14,16 @@ export function SettingsPage(props: {
   notice: string | null;
   error: string | null;
   onSaveForward?: (value: string) => void;
+  onSaveReport?: (value: string) => void;
   onSaveTheme?: (value: ThemeChoice) => void;
   onSaveIdentity?: (value: { userName: string; userEmail: string }) => void;
 }) {
   const known = props.destinations.some((email) => email.toLowerCase() === (props.forwardTo ?? "").toLowerCase());
+  const reportKnown = props.destinations.some((email) => email.toLowerCase() === (props.reportTo ?? "").toLowerCase());
   const [userName, setUserName] = useState(props.userName);
   const [userEmail, setUserEmail] = useState(props.userEmail);
   const [forward, setForward] = useState(known ? props.forwardTo ?? "" : "");
+  const [report, setReport] = useState(reportKnown ? props.reportTo ?? "" : "");
   const [theme, setTheme] = useState<ThemeChoice>(props.theme);
   const [pushText, setPushText] = useState("正在检查这台浏览器。");
   const [pushOn, setPushOn] = useState(false);
@@ -32,6 +36,10 @@ export function SettingsPage(props: {
     const stillKnown = props.destinations.some((email) => email.toLowerCase() === (props.forwardTo ?? "").toLowerCase());
     setForward(stillKnown ? props.forwardTo ?? "" : "");
   }, [props.forwardTo, props.destinations]);
+  useEffect(() => {
+    const stillKnown = props.destinations.some((email) => email.toLowerCase() === (props.reportTo ?? "").toLowerCase());
+    setReport(stillKnown ? props.reportTo ?? "" : "");
+  }, [props.reportTo, props.destinations]);
   useEffect(() => {
     setTheme(props.theme);
   }, [props.theme]);
@@ -115,6 +123,34 @@ export function SettingsPage(props: {
         </TextField>
         <Button variant="contained" type="button" onClick={() => props.onSaveForward?.(forward.trim())} sx={{ alignSelf: "flex-start" }}>
           保存转发
+        </Button>
+      </Stack>
+      <Stack spacing={1} component="form" onSubmit={(event) => event.preventDefault()}>
+        <Typography variant="h6">举报收件人</Typography>
+        <Typography color="text.secondary">
+          从 Cloudflare Email Routing 已验证的 destination 里选。点详情页「举报」时，先把信标成垃圾；若这里选了地址，再把原信转到该地址。公开 git 邮箱不能作为举报收件人。选「不外送」则只进垃圾箱，不会外送。
+        </Typography>
+        {props.destinationsMessage ? <Alert severity="warning">{props.destinationsMessage}</Alert> : null}
+        {props.reportTo && !reportKnown ? (
+          <Alert severity="warning">当前举报地址不在已验证列表里。请重新选择，或不外送。</Alert>
+        ) : null}
+        <TextField
+          select
+          label="举报转到"
+          value={report}
+          onChange={(event) => setReport(event.target.value)}
+          fullWidth
+          disabled={props.destinations.length === 0}
+        >
+          <MenuItem value="">不外送</MenuItem>
+          {props.destinations.map((email) => (
+            <MenuItem key={email} value={email}>
+              {email}
+            </MenuItem>
+          ))}
+        </TextField>
+        <Button variant="contained" type="button" onClick={() => props.onSaveReport?.(report.trim())} sx={{ alignSelf: "flex-start" }}>
+          保存举报收件人
         </Button>
       </Stack>
       <Stack spacing={1}>

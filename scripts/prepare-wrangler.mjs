@@ -73,6 +73,8 @@ const config = {
       id: process.env.WRANGLER_KV_MAIL_ID.trim(),
     },
   ],
+  // Unrestricted send_email: only verified Email Routing destinations on the free plan.
+  send_email: [{ name: "EMAIL" }],
 };
 
 if (domain) {

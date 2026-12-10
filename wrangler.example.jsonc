@@ -43,6 +43,11 @@
       "id": "YOUR_KV_MAIL_NAMESPACE_ID"
     }
   ],
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ],
   "vars": {
     "PUBLIC_MAILBOX": "git@example.com",
     "IDENTITY_NAME": "Your Name",
