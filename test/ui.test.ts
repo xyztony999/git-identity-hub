@@ -26,6 +26,7 @@ const sample: MessageSummary = {
   subject: "[example/repo] Issue opened",
   github_reason: "subscribed",
   read: 0,
+  spam: 0,
   has_raw: true,
 };
 
@@ -45,23 +46,35 @@ function render(node: ReactElement): string {
 describe("inbox", () => {
   it("renders an empty Material list with the next step", () => {
     const html = render(
-      createElement(Shell, { email: "git@example.com", user: null }, createElement(InboxPage, { messages: [], source: null, identityEmail: "git@example.com" })),
+      createElement(
+        Shell,
+        { email: "git@example.com", user: null },
+        createElement(InboxPage, { messages: [], source: null, mailbox: "inbox", identityEmail: "git@example.com" }),
+      ),
     );
     assert.match(html, /MuiAppBar-root/);
     assert.match(html, /账册还是空的/);
     assert.match(html, /git@example\.com/);
     assert.match(html, /href="\/settings"/);
+    assert.match(html, /收件箱/);
+    assert.match(html, /垃圾/);
     assert.doesNotMatch(html, /Access/);
   });
 
   it("renders a filtered empty state with a way back", () => {
-    const html = render(createElement(InboxPage, { messages: [], source: "verify", identityEmail: "git@example.com" }));
+    const html = render(createElement(InboxPage, { messages: [], source: "verify", mailbox: "inbox", identityEmail: "git@example.com" }));
     assert.match(html, /没有「验证」类记录/);
     assert.match(html, /href="\/"/);
   });
 
+  it("renders an empty junk mailbox", () => {
+    const html = render(createElement(InboxPage, { messages: [], source: null, mailbox: "junk", identityEmail: "git@example.com" }));
+    assert.match(html, /垃圾箱是空的/);
+    assert.match(html, /href="\/\?mailbox=junk"/);
+  });
+
   it("renders mail rows", () => {
-    const html = render(createElement(InboxPage, { messages: [sample], source: null, identityEmail: "git@example.com" }));
+    const html = render(createElement(InboxPage, { messages: [sample], source: null, mailbox: "inbox", identityEmail: "git@example.com" }));
     assert.match(html, /MuiList-root/);
     assert.match(html, /\/m\/11111111-2222-4333-8444-555555555555/);
     assert.match(html, /\[example\/repo\] Issue opened/);
@@ -73,6 +86,7 @@ describe("inbox", () => {
       createElement(InboxPage, {
         messages: [sample, { ...sample, id: "22222222-2222-4333-8444-555555555555", source: "gitee", subject: "Gitee 评论" }],
         source: null,
+        mailbox: "inbox",
         identityEmail: "git@example.com",
       }),
     );
@@ -91,9 +105,30 @@ describe("detail", () => {
     assert.match(html, />返回</);
     assert.match(html, /DMARC 通过/);
     assert.match(html, /DKIM 通过/);
+    assert.match(html, /标记垃圾/);
+    assert.match(html, /举报/);
     assert.match(html, /下载原始邮件/);
     assert.doesNotMatch(html, /信里的链接/);
     assert.doesNotMatch(html, /github\.com\/example\/repo\/issues\/1/);
+  });
+
+  it("warns on junk mail and does not render html iframe", () => {
+    const html = render(
+      createElement(DetailPage, {
+        message: {
+          ...detail,
+          spam: 1,
+          html: '<a href="https://evil.example/phish">click</a>',
+          text_preview: "Account suspension notice",
+        },
+      }),
+    );
+    assert.match(html, /已标为垃圾/);
+    assert.match(html, /不要打开信里的链接/);
+    assert.match(html, /取消垃圾/);
+    assert.match(html, /Account suspension notice/);
+    assert.doesNotMatch(html, /iframe/);
+    assert.doesNotMatch(html, /evil\.example/);
   });
 });
 
@@ -127,12 +162,13 @@ describe("errors", () => {
 });
 
 describe("settings", () => {
-  it("offers verify forwarding, theme, and browser notifications", () => {
+  it("offers verify forwarding, spam report destination, theme, and browser notifications", () => {
     const html = render(
       createElement(SettingsPage, {
         userName: "Git User",
         userEmail: "git@example.com",
         forwardTo: "desk@example.com",
+        reportTo: "desk@example.com",
         destinations: ["desk@example.com", "other@example.com"],
         destinationsMessage: null,
         theme: "dark",
@@ -145,12 +181,13 @@ describe("settings", () => {
     assert.match(html, /user\.name/);
     assert.match(html, /已验证的地址中选/);
     assert.match(html, /不转发/);
+    assert.match(html, /举报收件人/);
+    assert.match(html, /不外送/);
     assert.match(html, /desk@example.com/);
     assert.match(html, /浅色/);
     assert.match(html, /跟随系统/);
     assert.match(html, /开启通知/);
     assert.match(html, /页面关着也会响/);
-    assert.match(html, /desk@example.com/);
   });
 
   it("says notifications are unavailable without a key", () => {
@@ -159,6 +196,7 @@ describe("settings", () => {
         userName: "Git User",
         userEmail: "git@example.com",
         forwardTo: null,
+        reportTo: null,
         destinations: [],
         destinationsMessage: "还不能读取 Email Routing 里的地址。",
         theme: "system",

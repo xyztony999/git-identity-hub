@@ -116,7 +116,8 @@ npm run deploy
 
 （等价于 `node scripts/prepare-wrangler.mjs && wrangler deploy`）
 
-4. 在 Builds 的 **Environment variables**（不是 Worker Secrets）里加入：
+4. `scripts/prepare-wrangler.mjs` 会写入不限具体收件人的 `send_email` 绑定（`EMAIL`），用来把举报的原信转到已验证 destination。不要改现有 Email Routing 规则或 MX。
+5. 在 Builds 的 **Environment variables**（不是 Worker Secrets）里加入：
 
 | 变量 | 说明 |
 | --- | --- |
@@ -129,7 +130,7 @@ npm run deploy
 
 这些只存在 Cloudflare Builds 侧，不会进公开 Git。建议勾成 secret。
 
-5. Worker **Secrets** 仍按上一节配置（`VAPID_PRIVATE_KEY`、`CF_API_TOKEN`、`CF_ACCOUNT_ID`）。
+6. Worker **Secrets** 仍按上一节配置（`VAPID_PRIVATE_KEY`、`CF_API_TOKEN`、`CF_ACCOUNT_ID`）。
 
 只在 Dashboard 里点绑定、却不配上述 Builds 变量 / 不跑 `prepare-wrangler`，**救不了**这次失败：`wrangler deploy` 仍要读仓库里的配置文件。
 
