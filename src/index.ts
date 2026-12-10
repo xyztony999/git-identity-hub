@@ -1,20 +1,24 @@
+import { EmailMessage } from "cloudflare:email";
 import PostalMime from "postal-mime";
 import { classify, type MailSource } from "./classify";
 import { classifyInputFromHeaders, headerBag } from "./headers";
 import { extractLinks } from "./links";
 import { verifiedDestinationEmails } from "./destinations";
 import { parseGitIdentity } from "./identity-settings";
+import { describeSpamReport } from "./spam";
 import { asSub, notifyNewMail, readSubs, removeSub, serviceWorkerScript, upsertSub, writeSubs } from "./push";
 
 const SOURCES = new Set<MailSource>(["github", "gitee", "verify", "other", "untrusted"]);
 
 export default {
   async email(message, env, ctx): Promise<void> {
+    await ensureSchema(env);
     const raw = await new Response(message.raw).arrayBuffer();
     await ingest(message, env, raw, ctx);
   },
 
   async fetch(request, env): Promise<Response> {
+    await ensureSchema(env);
     const url = new URL(request.url);
     const user = request.headers.get("Cf-Access-Authenticated-User-Email");
     const identity = await getIdentity(env);
@@ -55,6 +59,7 @@ export default {
         },
         theme: await loadTheme(env),
         forwardTo: await env.CONFIG.get("forward_verify_to"),
+        reportTo: await env.CONFIG.get("report_spam_to"),
         pushPublicKey: env.VAPID_PUBLIC_KEY || null,
       });
     }
@@ -62,8 +67,9 @@ export default {
     if (url.pathname === "/api/messages" && request.method === "GET") {
       const sourceParam = url.searchParams.get("source");
       const source = sourceParam && SOURCES.has(sourceParam as MailSource) ? (sourceParam as MailSource) : null;
-      const rows = await listMessages(env, source);
-      return json({ messages: rows.map((row) => publicMessage(row, false)) });
+      const junk = url.searchParams.get("mailbox") === "junk" || url.searchParams.get("spam") === "1";
+      const rows = await listMessages(env, source, junk);
+      return json({ messages: rows.map((row) => publicMessage(row, false)), mailbox: junk ? "junk" : "inbox" });
     }
 
     const apiMessage = url.pathname.match(/^\/api\/messages\/([^/]+)$/);
@@ -73,6 +79,16 @@ export default {
       if (!msg) return json({ message: "账册里找不到这封信。回到列表看最近的记录。" }, 404);
       await env.DB.prepare("UPDATE messages SET read = 1 WHERE id = ?").bind(id).run();
       return json(publicMessage({ ...msg, read: 1 }, true));
+    }
+
+    const spamMatch = url.pathname.match(/^\/api\/messages\/([^/]+)\/spam$/);
+    if (spamMatch && request.method === "POST") {
+      return setSpamFlag(request, env, decodeURIComponent(spamMatch[1]));
+    }
+
+    const reportMatch = url.pathname.match(/^\/api\/messages\/([^/]+)\/report$/);
+    if (reportMatch && request.method === "POST") {
+      return reportSpam(env, identity, decodeURIComponent(reportMatch[1]));
     }
 
     if (url.pathname === "/api/destinations" && request.method === "GET") {
@@ -107,6 +123,14 @@ export default {
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;
+
+async function ensureSchema(env: Env): Promise<void> {
+  try {
+    await env.DB.prepare("ALTER TABLE messages ADD COLUMN spam INTEGER NOT NULL DEFAULT 0").run();
+  } catch {
+    // Column already exists on upgraded databases.
+  }
+}
 
 async function ingest(message: ForwardableEmailMessage, env: Env, raw: ArrayBuffer, ctx: ExecutionContext): Promise<void> {
   const parsed = await PostalMime.parse(raw);
@@ -145,8 +169,8 @@ async function ingest(message: ForwardableEmailMessage, env: Env, raw: ArrayBuff
       `INSERT INTO messages (
         id, message_id, received_at, envelope_from, header_from, rcpt_to, source,
         auth_dmarc, auth_dkim, subject, r2_key, size_bytes, github_reason,
-        text_preview, html, links, read
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+        text_preview, html, links, read, spam
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
     )
       .bind(
         id,
@@ -201,13 +225,103 @@ async function ingest(message: ForwardableEmailMessage, env: Env, raw: ArrayBuff
   );
 }
 
-async function listMessages(env: Env, source: MailSource | null): Promise<StoredMessage[]> {
+async function listMessages(env: Env, source: MailSource | null, junk: boolean): Promise<StoredMessage[]> {
+  const spam = junk ? 1 : 0;
   const sql = source
-    ? "SELECT * FROM messages WHERE source = ? ORDER BY received_at DESC LIMIT 100"
-    : "SELECT * FROM messages ORDER BY received_at DESC LIMIT 100";
-  const stmt = source ? env.DB.prepare(sql).bind(source) : env.DB.prepare(sql);
+    ? "SELECT * FROM messages WHERE IFNULL(spam, 0) = ? AND source = ? ORDER BY received_at DESC LIMIT 100"
+    : "SELECT * FROM messages WHERE IFNULL(spam, 0) = ? ORDER BY received_at DESC LIMIT 100";
+  const stmt = source ? env.DB.prepare(sql).bind(spam, source) : env.DB.prepare(sql).bind(spam);
   const { results } = await stmt.all<StoredMessage>();
   return results ?? [];
+}
+
+async function setSpamFlag(request: Request, env: Env, id: string): Promise<Response> {
+  const body = (await request.json().catch(() => null)) as { spam?: unknown } | null;
+  const spam = body?.spam === true || body?.spam === 1 || body?.spam === "1";
+  const clear = body?.spam === false || body?.spam === 0 || body?.spam === "0";
+  if (!spam && !clear) return json({ message: "请标明是标记垃圾还是取消垃圾。" }, 400);
+  const msg = await env.DB.prepare("SELECT id FROM messages WHERE id = ?").bind(id).first<{ id: string }>();
+  if (!msg) return json({ message: "账册里找不到这封信。回到列表看最近的记录。" }, 404);
+  await env.DB.prepare("UPDATE messages SET spam = ? WHERE id = ?").bind(spam ? 1 : 0, id).run();
+  const row = await env.DB.prepare("SELECT * FROM messages WHERE id = ?").bind(id).first<StoredMessage>();
+  return json({
+    message: spam ? "已标为垃圾。" : "已移出垃圾箱。",
+    message_row: row ? publicMessage(row, true) : null,
+  });
+}
+
+async function reportSpam(env: Env, identity: IdentityRow, id: string): Promise<Response> {
+  const msg = await env.DB.prepare("SELECT * FROM messages WHERE id = ?").bind(id).first<StoredMessage>();
+  if (!msg) return json({ message: "账册里找不到这封信。回到列表看最近的记录。" }, 404);
+
+  await env.DB.prepare("UPDATE messages SET spam = 1 WHERE id = ?").bind(id).run();
+  const reportTo = await env.CONFIG.get("report_spam_to");
+  const plan = describeSpamReport({
+    reportTo,
+    hasRaw: Boolean(msg.r2_key),
+    canSend: Boolean(env.EMAIL),
+  });
+
+  let forwarded = false;
+  if (plan.shouldForward && reportTo && msg.r2_key && env.EMAIL) {
+    const listed = await listVerifiedDestinations(env, identity.user_email);
+    if (listed.message) {
+      const row = await env.DB.prepare("SELECT * FROM messages WHERE id = ?").bind(id).first<StoredMessage>();
+      return json({
+        message: `已标为垃圾。${listed.message}原信没有外送。`,
+        forwarded: false,
+        message_row: row ? publicMessage(row, true) : null,
+      });
+    }
+    const dest = listed.destinations.find((email) => email.toLowerCase() === reportTo.toLowerCase());
+    if (!dest) {
+      await env.CONFIG.delete("report_spam_to");
+      const row = await env.DB.prepare("SELECT * FROM messages WHERE id = ?").bind(id).first<StoredMessage>();
+      return json({
+        message: "已标为垃圾。举报收件人已不在已验证 destination 里，原信没有外送。请到设置里重选。",
+        forwarded: false,
+        message_row: row ? publicMessage(row, true) : null,
+      });
+    }
+    const raw = await env.MAIL.get(msg.r2_key, "arrayBuffer");
+    if (!raw) {
+      const row = await env.DB.prepare("SELECT * FROM messages WHERE id = ?").bind(id).first<StoredMessage>();
+      return json({
+        message: "已标为垃圾。原始邮件不在，无法外送。",
+        forwarded: false,
+        message_row: row ? publicMessage(row, true) : null,
+      });
+    }
+    const from = identity.user_email || env.PUBLIC_MAILBOX;
+    const stream = new Response(raw).body;
+    if (!stream) {
+      const row = await env.DB.prepare("SELECT * FROM messages WHERE id = ?").bind(id).first<StoredMessage>();
+      return json({
+        message: "已标为垃圾。原始邮件无法读取，没有外送。",
+        forwarded: false,
+        message_row: row ? publicMessage(row, true) : null,
+      });
+    }
+    try {
+      await env.EMAIL.send(new EmailMessage(from, dest, stream));
+      forwarded = true;
+    } catch (err) {
+      console.log(JSON.stringify({ msg: "spam_report_forward_failed", dest, err: String(err) }));
+      const row = await env.DB.prepare("SELECT * FROM messages WHERE id = ?").bind(id).first<StoredMessage>();
+      return json({
+        message: "已标为垃圾。外送失败，原信只留在垃圾箱。",
+        forwarded: false,
+        message_row: row ? publicMessage(row, true) : null,
+      });
+    }
+  }
+
+  const row = await env.DB.prepare("SELECT * FROM messages WHERE id = ?").bind(id).first<StoredMessage>();
+  return json({
+    message: forwarded ? `已标为垃圾，并把原信转到 ${reportTo}。` : plan.message,
+    forwarded,
+    message_row: row ? publicMessage(row, true) : null,
+  });
 }
 
 async function listVerifiedDestinations(
@@ -239,11 +353,20 @@ async function loadTheme(env: Env): Promise<ThemeChoice> {
   return "system";
 }
 
+async function settingsExtras(env: Env): Promise<{ theme: ThemeChoice; forwardTo: string | null; reportTo: string | null }> {
+  return {
+    theme: await loadTheme(env),
+    forwardTo: await env.CONFIG.get("forward_verify_to"),
+    reportTo: await env.CONFIG.get("report_spam_to"),
+  };
+}
+
 async function saveSettings(request: Request, env: Env, identityEmail: string): Promise<Response> {
   const body = (await request.json().catch(() => null)) as {
     intent?: unknown;
     theme?: unknown;
     forward_to?: unknown;
+    report_to?: unknown;
     user_name?: unknown;
     user_email?: unknown;
   } | null;
@@ -260,8 +383,7 @@ async function saveSettings(request: Request, env: Env, identityEmail: string): 
     const saved = await getIdentity(env);
     return json({
       message: "身份已保存。",
-      theme: await loadTheme(env),
-      forwardTo: await env.CONFIG.get("forward_verify_to"),
+      ...(await settingsExtras(env)),
       identity: {
         user_name: saved.user_name,
         user_email: saved.user_email,
@@ -279,8 +401,8 @@ async function saveSettings(request: Request, env: Env, identityEmail: string): 
     await env.CONFIG.put("ui_theme", next);
     return json({
       message: "外观已保存。",
+      ...(await settingsExtras(env)),
       theme: next,
-      forwardTo: await env.CONFIG.get("forward_verify_to"),
     });
   }
   if (intent === "forward") {
@@ -289,7 +411,7 @@ async function saveSettings(request: Request, env: Env, identityEmail: string): 
       await env.CONFIG.delete("forward_verify_to");
       return json({
         message: "已停止转发验证信。",
-        theme: await loadTheme(env),
+        ...(await settingsExtras(env)),
         forwardTo: null,
       });
     }
@@ -300,8 +422,29 @@ async function saveSettings(request: Request, env: Env, identityEmail: string): 
     await env.CONFIG.put("forward_verify_to", dest);
     return json({
       message: "验证信会转到这个地址。",
-      theme: await loadTheme(env),
+      ...(await settingsExtras(env)),
       forwardTo: dest,
+    });
+  }
+  if (intent === "report") {
+    const requested = String(body?.report_to ?? "").trim();
+    if (!requested) {
+      await env.CONFIG.delete("report_spam_to");
+      return json({
+        message: "已取消举报收件人。举报只会标成垃圾，不会外送。",
+        ...(await settingsExtras(env)),
+        reportTo: null,
+      });
+    }
+    const listed = await listVerifiedDestinations(env, identityEmail);
+    if (listed.message) return json({ message: listed.message }, 503);
+    const dest = listed.destinations.find((email) => email.toLowerCase() === requested.toLowerCase());
+    if (!dest) return json({ message: "这个地址不在已验证的 destination 里。重新选择后再保存。" }, 400);
+    await env.CONFIG.put("report_spam_to", dest);
+    return json({
+      message: "举报时会把原信转到这个地址。",
+      ...(await settingsExtras(env)),
+      reportTo: dest,
     });
   }
   return json({ message: "没有这项设置。回到设置页再保存。" }, 400);
@@ -375,6 +518,7 @@ function publicMessage(row: StoredMessage, full: boolean) {
     subject: row.subject,
     github_reason: row.github_reason,
     read: row.read,
+    spam: Number(row.spam) === 1 ? 1 : 0,
     has_raw: Boolean(row.r2_key),
   };
   if (!full) return summary;

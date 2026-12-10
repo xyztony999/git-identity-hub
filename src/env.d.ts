@@ -5,6 +5,7 @@ interface Env {
   CONFIG: KVNamespace;
   MAIL: KVNamespace;
   ASSETS: Fetcher;
+  EMAIL?: SendEmail;
   PUBLIC_MAILBOX: string;
   IDENTITY_NAME: string;
   VAPID_PUBLIC_KEY?: string;
@@ -34,6 +35,7 @@ interface StoredMessage {
   html: string | null;
   links: string | null;
   read: number;
+  spam: number | null;
 }
 
 interface IdentityRow {
