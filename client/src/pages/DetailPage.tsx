@@ -1,13 +1,30 @@
-import { ArrowBack, Download } from "@mui/icons-material";
-import { Button, Chip, Paper, Stack, Typography } from "@mui/material";
+import { ArrowBack, Download, Flag, Report, Undo } from "@mui/icons-material";
+import { Alert, Button, Chip, Paper, Stack, Typography } from "@mui/material";
 import React from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { formatTime, sourceLabel } from "../labels";
 import type { MessageDetail } from "../types";
 
-export function DetailPage(props: { message: MessageDetail }) {
+export function DetailPage(props: {
+  message: MessageDetail;
+  notice?: string | null;
+  error?: string | null;
+  busy?: boolean;
+  onMarkSpam?: () => void;
+  onClearSpam?: () => void;
+  onReport?: () => void;
+}) {
   const msg = props.message;
-  const body = msg.html ? (
+  const isSpam = msg.spam === 1;
+  const body = isSpam ? (
+    msg.text_preview ? (
+      <Typography component="pre" sx={{ whiteSpace: "pre-wrap", fontFamily: "inherit", m: 0 }}>
+        {msg.text_preview}
+      </Typography>
+    ) : (
+      <Typography color="text.secondary">这封垃圾信没有纯文本正文。不要打开信里的链接。需要时可下载原始邮件自行查看。</Typography>
+    )
+  ) : msg.html ? (
     <iframe
       title="信件正文"
       sandbox="allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
@@ -26,7 +43,7 @@ export function DetailPage(props: { message: MessageDetail }) {
     <Stack spacing={1}>
       <Button
         component={RouterLink}
-        to="/"
+        to={isSpam ? "/?mailbox=junk" : "/"}
         startIcon={<ArrowBack />}
         color="inherit"
         sx={{ alignSelf: "flex-start", ml: -1 }}
@@ -35,8 +52,14 @@ export function DetailPage(props: { message: MessageDetail }) {
       </Button>
       <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
         <Stack spacing={2.5}>
+          {props.notice ? <Alert severity="success">{props.notice}</Alert> : null}
+          {props.error ? <Alert severity="error">{props.error}</Alert> : null}
+          {isSpam ? (
+            <Alert severity="warning">这封信已标为垃圾。不要打开信里的链接或附件地址。</Alert>
+          ) : null}
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
             <Chip size="small" label={sourceLabel(msg.source)} variant="outlined" />
+            {isSpam ? <Chip size="small" label="垃圾" color="warning" /> : null}
             <AuthChip name="DMARC" value={msg.auth_dmarc} />
             <AuthChip name="DKIM" value={msg.auth_dkim} />
           </Stack>
@@ -51,6 +74,39 @@ export function DetailPage(props: { message: MessageDetail }) {
             {msg.github_reason ? <Meta label="订阅" value={msg.github_reason} /> : null}
           </Stack>
           {body}
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+            {isSpam ? (
+              <Button
+                variant="outlined"
+                startIcon={<Undo />}
+                disabled={props.busy}
+                onClick={() => props.onClearSpam?.()}
+              >
+                取消垃圾
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="outlined"
+                  color="warning"
+                  startIcon={<Flag />}
+                  disabled={props.busy}
+                  onClick={() => props.onMarkSpam?.()}
+                >
+                  标记垃圾
+                </Button>
+                <Button
+                  variant="contained"
+                  color="warning"
+                  startIcon={<Report />}
+                  disabled={props.busy}
+                  onClick={() => props.onReport?.()}
+                >
+                  举报
+                </Button>
+              </>
+            )}
+          </Stack>
           {msg.has_raw ? (
             <Button
               component="a"
@@ -74,7 +130,7 @@ function AuthChip(props: { name: string; value: string | null }) {
   const value = props.value?.toLowerCase() ?? "";
   const pass = value === "pass";
   const fail = value === "fail" || value === "permerror" || value === "temperror";
-  const label = pass ? `${props.name} 通过` : value ? `${props.name} ${value}` : `${props.name} 无记录`;
+  const label = pass ? `${props.name} 通过` : value ? `${props.name} ${value}` : `${props.name} 无结果`;
   return (
     <Chip
       size="small"

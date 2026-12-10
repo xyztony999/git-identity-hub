@@ -1,5 +1,6 @@
 export type MailSource = "github" | "gitee" | "verify" | "other" | "untrusted";
 export type ThemeChoice = "light" | "dark" | "system";
+export type Mailbox = "inbox" | "junk";
 
 export type MessageSummary = {
   id: string;
@@ -13,6 +14,7 @@ export type MessageSummary = {
   subject: string | null;
   github_reason: string | null;
   read: number;
+  spam: number;
   has_raw: boolean;
 };
 
@@ -35,5 +37,6 @@ export type Bootstrap = {
   identity: Identity;
   theme: ThemeChoice;
   forwardTo: string | null;
+  reportTo: string | null;
   pushPublicKey: string | null;
 };
