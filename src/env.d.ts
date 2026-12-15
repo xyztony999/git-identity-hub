@@ -15,7 +15,7 @@ interface Env {
   CF_ACCOUNT_ID?: string;
 }
 
-type MailSource = "github" | "gitee" | "verify" | "other" | "untrusted";
+type MailSource = "github" | "gitee" | "npm" | "verify" | "other" | "untrusted";
 
 interface StoredMessage {
   id: string;

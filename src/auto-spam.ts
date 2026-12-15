@@ -1,6 +1,6 @@
 import {
   extractEmailAddress,
-  registeredDomain,
+  isProtectedMailDomain,
   type AuthResult,
   type MailSource,
 } from "./classify";
@@ -21,22 +21,19 @@ const BILLING_RE =
   /\b(invoice|billing\s+statement|payment\s+overdue|unpaid\s+(invoice|balance)|past\s+due|final\s+notice)\b|账单|欠费|催缴|逾期付款/i;
 const AWS_RE = /\b(aws|amazon\s+web\s+services|amazon\s+aws)\b|亚马逊云/i;
 
-const GIT_PLATFORM_ROOTS = [
-  "github.com",
-  "gitee.com",
-  "git.oschina.net",
-  "gitmail.oschina.net",
-  "mailer.oschina.net",
-];
-
 const AMAZON_ROOTS = ["amazon.com", "amazonaws.com", "aws.amazon.com", "amazon.co.jp", "amazon.co.uk"];
 
 /**
  * Auto-junk using signals already on the message. No external scoring service.
- * Never marks GitHub/Gitee notifications or verification mail.
+ * Never marks GitHub / Gitee / npm notifications or verification mail.
  */
 export function shouldAutoSpam(input: AutoSpamInput): boolean {
-  if (input.source === "github" || input.source === "gitee" || input.source === "verify") {
+  if (
+    input.source === "github" ||
+    input.source === "gitee" ||
+    input.source === "npm" ||
+    input.source === "verify"
+  ) {
     return false;
   }
 
@@ -48,7 +45,7 @@ export function shouldAutoSpam(input: AutoSpamInput): boolean {
   const dkimDomain = input.auth?.dkimDomain ?? null;
   const domains = [headerDomain, envelopeDomain, dkimDomain];
 
-  if (domains.some(isGitPlatformDomain)) return false;
+  if (domains.some(isProtectedMailDomain)) return false;
 
   const blob = [input.subject, input.text, stripTags(input.html)].filter(Boolean).join("\n");
   return looksLikePhishContent(blob, domains);
@@ -69,16 +66,12 @@ function looksLikePhishContent(blob: string, domains: Array<string | null>): boo
   return suspend || billing;
 }
 
-function isGitPlatformDomain(domain: string | null): boolean {
-  const root = registeredDomain(domain);
-  if (!root || !domain) return false;
-  return GIT_PLATFORM_ROOTS.some((item) => domain === item || domain.endsWith(`.${item}`) || root === item);
-}
-
 function isAmazonDomain(domain: string | null): boolean {
-  const root = registeredDomain(domain);
-  if (!root || !domain) return false;
-  return AMAZON_ROOTS.some((item) => domain === item || domain.endsWith(`.${item}`) || root === item || root.endsWith(".amazon.com"));
+  if (!domain) return false;
+  const root = domain.split(".").filter(Boolean).slice(-2).join(".");
+  return AMAZON_ROOTS.some(
+    (item) => domain === item || domain.endsWith(`.${item}`) || root === item || root.endsWith(".amazon.com"),
+  );
 }
 
 function domainOf(address: string | null): string | null {

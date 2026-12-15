@@ -9,7 +9,7 @@ import { parseGitIdentity } from "./identity-settings";
 import { describeSpamReport } from "./spam";
 import { asSub, notifyNewMail, readSubs, removeSub, serviceWorkerScript, upsertSub, writeSubs } from "./push";
 
-const SOURCES = new Set<MailSource>(["github", "gitee", "verify", "other", "untrusted"]);
+const SOURCES = new Set<MailSource>(["github", "gitee", "npm", "verify", "other", "untrusted"]);
 
 export default {
   async email(message, env, ctx): Promise<void> {

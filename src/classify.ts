@@ -1,4 +1,5 @@
-export type MailSource = "github" | "gitee" | "verify" | "other" | "untrusted";
+export type MailSource = "github" | "gitee" | "npm" | "verify" | "other" | "untrusted";
+export type MailPlatform = "github" | "gitee" | "npm";
 
 export interface AuthResult {
   authservId: string;
@@ -27,7 +28,7 @@ export interface ClassifyResult {
   source: MailSource;
   auth: AuthResult | null;
   trusted: boolean;
-  platform: "github" | "gitee" | null;
+  platform: MailPlatform | null;
   githubReason: string | null;
 }
 
@@ -37,6 +38,9 @@ const GITEE_DOMAINS = [
   "gitmail.oschina.net",
   "mailer.oschina.net",
 ];
+
+/** npm transactional / notification domains (header From or DKIM). */
+export const NPM_DOMAINS = ["npmjs.com", "npmjs.org"];
 
 const VERIFY_RE =
   /\b(verify|verification|confirm|confirmation|activate|activation|validate)\b|验证|激活|确认邮箱|邮箱验证/i;
@@ -94,18 +98,19 @@ export function classify(input: ClassifyInput): ClassifyResult {
   const githubReason = githubReasonFromCc(input.cc);
   const githubSignals = hasGitHubSignals(input, headerDomain, dkimDomain, envelopeDomain);
   const giteeSignals = hasGiteeSignals(headerDomain, dkimDomain, envelopeDomain);
+  const npmSignals = hasNpmSignals(headerDomain, dkimDomain, envelopeDomain);
   const looksVerify = looksLikeVerification(input);
 
   if (!trusted) {
     return { source: "untrusted", auth, trusted: false, platform: null, githubReason };
   }
 
-  if ((githubSignals || giteeSignals) && looksVerify) {
+  if ((githubSignals || giteeSignals || npmSignals) && looksVerify) {
     return {
       source: "verify",
       auth,
       trusted: true,
-      platform: githubSignals ? "github" : "gitee",
+      platform: githubSignals ? "github" : giteeSignals ? "gitee" : "npm",
       githubReason,
     };
   }
@@ -118,7 +123,17 @@ export function classify(input: ClassifyInput): ClassifyResult {
     return { source: "gitee", auth, trusted: true, platform: "gitee", githubReason };
   }
 
+  if (npmSignals) {
+    return { source: "npm", auth, trusted: true, platform: "npm", githubReason };
+  }
+
   return { source: "other", auth, trusted: true, platform: null, githubReason };
+}
+
+/** Domains that must never be treated as auto-junk senders. */
+export function isProtectedMailDomain(domain: string | null): boolean {
+  if (!domain) return false;
+  return isGitHubDomain(domain) || isGiteeDomain(domain) || isNpmDomain(domain);
 }
 
 function isTrusted(auth: AuthResult | null): boolean {
@@ -149,6 +164,14 @@ function hasGiteeSignals(
   return false;
 }
 
+function hasNpmSignals(
+  headerDomain: string | null,
+  dkimDomain: string | null,
+  envelopeDomain: string | null,
+): boolean {
+  return isNpmDomain(headerDomain) || isNpmDomain(dkimDomain) || isNpmDomain(envelopeDomain);
+}
+
 function looksLikeVerification(input: ClassifyInput): boolean {
   const blob = [input.subject, input.text, stripTags(input.html)].filter(Boolean).join("\n");
   return VERIFY_RE.test(blob);
@@ -168,6 +191,11 @@ function isGitHubDomain(domain: string | null): boolean {
 function isGiteeDomain(domain: string | null): boolean {
   if (!domain) return false;
   return GITEE_DOMAINS.some((item) => domain === item || domain.endsWith(`.${item}`));
+}
+
+export function isNpmDomain(domain: string | null): boolean {
+  if (!domain) return false;
+  return NPM_DOMAINS.some((item) => domain === item || domain.endsWith(`.${item}`));
 }
 
 function domainOf(address: string | null): string | null {
