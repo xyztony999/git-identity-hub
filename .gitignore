@@ -6,3 +6,7 @@ wrangler.jsonc
 wrangler.private.jsonc
 *.log
 worker-configuration.d.ts
+
+
+# Engine local activation (machine mounts)
+.claude/
