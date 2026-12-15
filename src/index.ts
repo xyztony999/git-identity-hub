@@ -1,5 +1,6 @@
 import { EmailMessage } from "cloudflare:email";
 import PostalMime from "postal-mime";
+import { shouldAutoSpam } from "./auto-spam";
 import { classify, type MailSource } from "./classify";
 import { classifyInputFromHeaders, headerBag } from "./headers";
 import { extractLinks } from "./links";
@@ -161,6 +162,17 @@ async function ingest(message: ForwardableEmailMessage, env: Env, raw: ArrayBuff
   const links = extractLinks(parsed.text ?? null, parsed.html ?? null);
   const headerFrom =
     formatAddress(parsed.from?.name, parsed.from?.address) || headers.get("from");
+  const subject = parsed.subject ?? headers.get("subject") ?? null;
+  const autoSpam = shouldAutoSpam({
+    source: result.source,
+    auth: result.auth,
+    headerFrom,
+    envelopeFrom: message.from,
+    subject,
+    text: parsed.text ?? null,
+    html: parsed.html ?? null,
+  });
+  const spamFlag = autoSpam ? 1 : 0;
 
   await env.MAIL.put(key, raw);
   let saved = false;
@@ -170,7 +182,7 @@ async function ingest(message: ForwardableEmailMessage, env: Env, raw: ArrayBuff
         id, message_id, received_at, envelope_from, header_from, rcpt_to, source,
         auth_dmarc, auth_dkim, subject, r2_key, size_bytes, github_reason,
         text_preview, html, links, read, spam
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
     )
       .bind(
         id,
@@ -182,13 +194,14 @@ async function ingest(message: ForwardableEmailMessage, env: Env, raw: ArrayBuff
         result.source,
         result.auth?.dmarc ?? null,
         result.auth?.dkim ?? null,
-        parsed.subject ?? headers.get("subject") ?? null,
+        subject,
         key,
         message.rawSize,
         result.githubReason,
         clip(parsed.text ?? null, 8000),
         clip(parsed.html ?? null, 100000),
         JSON.stringify(links),
+        spamFlag,
       )
       .run();
     saved = true;
@@ -197,8 +210,7 @@ async function ingest(message: ForwardableEmailMessage, env: Env, raw: ArrayBuff
     if (!/UNIQUE/i.test(text)) throw err;
   }
 
-  if (saved) {
-    const subject = parsed.subject ?? headers.get("subject") ?? null;
+  if (saved && !autoSpam) {
     ctx.waitUntil(notifyNewMail(env, { id, subject, source: result.source }));
   }
 
@@ -218,9 +230,11 @@ async function ingest(message: ForwardableEmailMessage, env: Env, raw: ArrayBuff
       msg: "ingested",
       id,
       source: result.source,
+      spam: spamFlag,
+      auto_spam: autoSpam,
       from: message.from,
       to: message.to,
-      subject: parsed.subject ?? null,
+      subject,
     }),
   );
 }
