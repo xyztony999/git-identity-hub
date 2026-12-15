@@ -22,7 +22,7 @@ pipeline:
   - id: reports
     title: 门控与报告
     path: 05-reports
-    status: partial
+    status: complete
 
 reference:
   - title: 业务枚举池
@@ -37,24 +37,24 @@ modules:
     domain: core
     stages:
       requirement: { status: complete, note: "D1-D2 v1.0 2026-12-15" }
-      api: { status: complete, note: "D3 v1.0" }
+      api: { status: complete, note: "D3 v1.1（G1-08 路径约定）" }
       interaction: { status: complete, note: "D4 v1.0" }
       backend: { status: complete, note: "已上线 Worker；本轮只补设计文档" }
       frontend: { status: complete, note: "已上线 MUI SPA；本轮只补设计文档" }
-      validation: { status: partial, note: "Gate1 WARN 已记录；未跑 Gate2" }
+      validation: { status: partial, note: "Gate1 PASS；未跑 Gate2" }
     gates:
-      gate1: { status: pass, note: "WARN G1-03/G1-08；见 05-reports/gate1-inbox-2026-12-15.md" }
+      gate1: { status: pass, note: "复检 PASS；见 05-reports/gate1-inbox-2026-12-15.md" }
       gate2: { status: todo }
   - name: settings
     domain: supporting
     stages:
       requirement: { status: complete, note: "D1-D2 v1.0" }
-      api: { status: complete, note: "D3 v1.0" }
+      api: { status: complete, note: "D3 v1.1（错误表+路径约定）" }
       interaction: { status: complete, note: "D4 v1.0" }
       backend: { status: complete, note: "已上线" }
       frontend: { status: complete, note: "已上线" }
-      validation: { status: partial, note: "Gate1 WARN 已记录；未跑 Gate2" }
+      validation: { status: partial, note: "Gate1 PASS；未跑 Gate2" }
     gates:
-      gate1: { status: pass, note: "WARN G1-03/G1-08；见 05-reports/gate1-inbox-2026-12-15.md" }
+      gate1: { status: pass, note: "复检 PASS；见 05-reports/gate1-inbox-2026-12-15.md" }
       gate2: { status: todo }
 ---

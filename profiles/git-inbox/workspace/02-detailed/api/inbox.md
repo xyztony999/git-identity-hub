@@ -2,11 +2,26 @@
 
 | 属性 | 值 |
 |------|-----|
-| 版本 | v1.0 |
+| 版本 | v1.1 |
 | 状态 | 稳定 |
 | 最后更新 | 2026-12-15 |
 | 功能类型 | 台账/工具类（个人收件箱，非审批单据） |
-| 路径风格 | `/api/{resource}` + 子动作（与现网一致；非强制 `/domain/resource/action` 企业风格） |
+| 路径风格 | 现网保持 `/api/...` 与 `/m/...`（见 §0；不改为企业三级路径） |
+
+## 0. 路径约定（G1-08）
+
+**结论**：本产品**保持**现网路径，**不**改成 `/domain/resource/action`，也**不**改线上路由。
+
+| 现网路径 | 用途 |
+|---------|------|
+| `GET /api/messages` | 列表 |
+| `GET /api/messages/:id` | 详情 |
+| `DELETE /api/messages/:id` | 永久删除 |
+| `POST /api/messages/:id/spam` | 标/取消垃圾 |
+| `POST /api/messages/:id/report` | 举报 |
+| `GET /m/:id/raw` | 原始邮件 |
+
+**原因**：与 settings API 相同——已上线同站契约、单 Worker 台账形态、豁免仅限本业务 profile。详见 `api/settings.md` §0 与 ADR-10。
 
 ## 1. 概述
 
@@ -139,3 +154,4 @@ Worker `fetch` 提供 JSON API；`email` handler 负责入库（无 HTTP 路径�
 | 版本 | 日期 | 变更 |
 |------|------|------|
 | v1.0 | 2026-12-15 | 文档化现网 API；明确 DELETE 永久删除与 spam 分离 |
+| v1.1 | 2026-12-15 | §0 固定现网 `/api/...` 路径，明确不改为企业三级路径（G1-08） |
