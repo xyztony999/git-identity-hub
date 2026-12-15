@@ -29,3 +29,16 @@ export async function postJson<T>(path: string, payload: unknown): Promise<T> {
   }
   return body as T;
 }
+
+export async function deleteJson<T>(path: string): Promise<T> {
+  const response = await fetch(path, {
+    method: "DELETE",
+    headers: { accept: "application/json" },
+  });
+  const body = (await response.json().catch(() => null)) as { message?: string } | T | null;
+  if (!response.ok) {
+    const message = body && typeof body === "object" && "message" in body && body.message ? body.message : "没有删除";
+    throw new ApiError(response.status, message);
+  }
+  return body as T;
+}

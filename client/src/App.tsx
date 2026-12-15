@@ -1,7 +1,7 @@
 import { CircularProgress, CssBaseline, ThemeProvider } from "@mui/material";
 import React, { useEffect, useMemo, useState } from "react";
-import { Route, Routes, useParams, useSearchParams } from "react-router-dom";
-import { ApiError, getJson, postJson } from "./api";
+import { Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ApiError, deleteJson, getJson, postJson } from "./api";
 import { DetailPage } from "./pages/DetailPage";
 import { IdentityPage } from "./pages/IdentityPage";
 import { InboxPage } from "./pages/InboxPage";
@@ -95,6 +95,7 @@ function InboxRoute(props: { email: string }) {
 
 function DetailRoute() {
   const { id = "" } = useParams();
+  const navigate = useNavigate();
   const [message, setMessage] = useState<MessageDetail | null>(null);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +126,19 @@ function DetailRoute() {
     }
   }
 
+  async function runDelete() {
+    setBusy(true);
+    setNotice(null);
+    setActionError(null);
+    try {
+      await deleteJson<{ message: string; deleted?: boolean }>(`/api/messages/${encodeURIComponent(id)}`);
+      navigate(message?.spam ? "/?mailbox=junk" : "/", { replace: true });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "没有删除。");
+      setBusy(false);
+    }
+  }
+
   if (missing) return <StatusPage title="没有这封信" message="账册里找不到这封信。回到列表看最近的记录。" action="回账册" to="/" />;
   if (error) return <StatusPage title="没有打开" message={error} action="回账册" to="/" />;
   if (!message) return <CircularProgress aria-label="正在打开这封信" />;
@@ -137,6 +151,7 @@ function DetailRoute() {
       onMarkSpam={() => runAction(`/api/messages/${encodeURIComponent(id)}/spam`, { spam: true })}
       onClearSpam={() => runAction(`/api/messages/${encodeURIComponent(id)}/spam`, { spam: false })}
       onReport={() => runAction(`/api/messages/${encodeURIComponent(id)}/report`)}
+      onDelete={runDelete}
     />
   );
 }

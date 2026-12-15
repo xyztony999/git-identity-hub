@@ -95,10 +95,14 @@ describe("inbox", () => {
     assert.match(html, /GitHub/);
   });
 
-  it("does not give GitHub and Gitee separate theme colors", () => {
+  it("uses brand colors for GitHub, Gitee, and npm chips", () => {
     const html = render(
       createElement(InboxPage, {
-        messages: [sample, { ...sample, id: "22222222-2222-4333-8444-555555555555", source: "gitee", subject: "Gitee 评论" }],
+        messages: [
+          sample,
+          { ...sample, id: "22222222-2222-4333-8444-555555555555", source: "gitee", subject: "Gitee 评论" },
+          { ...sample, id: "33333333-2222-4333-8444-555555555555", source: "npm", subject: "Package published" },
+        ],
         source: null,
         mailbox: "inbox",
         identityEmail: "git@example.com",
@@ -106,7 +110,10 @@ describe("inbox", () => {
     );
     assert.match(html, /GitHub/);
     assert.match(html, /Gitee/);
-    assert.doesNotMatch(html, /#9ec27c|#e08a7a|#238636|#c71d23/);
+    assert.match(html, />npm</);
+    assert.match(html, /#24292f/i);
+    assert.match(html, /#C71D23/i);
+    assert.match(html, /#CB3837/i);
   });
 });
 
@@ -121,6 +128,8 @@ describe("detail", () => {
     assert.match(html, /DKIM 通过/);
     assert.match(html, /标记垃圾/);
     assert.match(html, /举报/);
+    assert.match(html, />删除</);
+    assert.match(html, /不能只靠「标记垃圾」恢复/);
     assert.match(html, /下载原始邮件/);
     assert.doesNotMatch(html, /信里的链接/);
     assert.doesNotMatch(html, /github\.com\/example\/repo\/issues\/1/);
