@@ -1,8 +1,21 @@
-import { ArrowBack, Download, Flag, Report, Undo } from "@mui/icons-material";
-import { Alert, Button, Chip, Paper, Stack, Typography } from "@mui/material";
-import React from "react";
+import { ArrowBack, Delete, Download, Flag, Report, Undo } from "@mui/icons-material";
+import {
+  Alert,
+  Button,
+  Chip,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Paper,
+  Stack,
+  Typography,
+} from "@mui/material";
+import React, { useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { formatTime, sourceLabel } from "../labels";
+import { SourceChip } from "../SourceChip";
 import type { MessageDetail } from "../types";
 
 export function DetailPage(props: {
@@ -13,9 +26,11 @@ export function DetailPage(props: {
   onMarkSpam?: () => void;
   onClearSpam?: () => void;
   onReport?: () => void;
+  onDelete?: () => void;
 }) {
   const msg = props.message;
   const isSpam = msg.spam === 1;
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const body = isSpam ? (
     msg.text_preview ? (
       <Typography component="pre" sx={{ whiteSpace: "pre-wrap", fontFamily: "inherit", m: 0 }}>
@@ -58,7 +73,7 @@ export function DetailPage(props: {
             <Alert severity="warning">这封信已标为垃圾。不要打开信里的链接或附件地址。</Alert>
           ) : null}
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
-            <Chip size="small" label={sourceLabel(msg.source)} variant="outlined" />
+            <SourceChip source={msg.source} />
             {isSpam ? <Chip size="small" label="垃圾" color="warning" /> : null}
             <AuthChip name="DMARC" value={msg.auth_dmarc} />
             <AuthChip name="DKIM" value={msg.auth_dkim} />
@@ -107,6 +122,21 @@ export function DetailPage(props: {
               </>
             )}
           </Stack>
+          <Stack spacing={1}>
+            <Typography variant="caption" color="text.secondary">
+              删除会从账册和存储里去掉这封信，不能只靠「标记垃圾」恢复。
+            </Typography>
+            <Button
+              variant="outlined"
+              color="error"
+              startIcon={<Delete />}
+              disabled={props.busy}
+              onClick={() => setConfirmOpen(true)}
+              sx={{ alignSelf: "flex-start" }}
+            >
+              删除
+            </Button>
+          </Stack>
           {msg.has_raw ? (
             <Button
               component="a"
@@ -122,6 +152,30 @@ export function DetailPage(props: {
           )}
         </Stack>
       </Paper>
+      <Dialog open={confirmOpen} onClose={() => (!props.busy ? setConfirmOpen(false) : undefined)}>
+        <DialogTitle>删除这封信？</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            将永久删除「{msg.subject || "无主题"}」（{sourceLabel(msg.source)}）。账册记录和原始邮件都会去掉，列表里不再出现。这不是标记垃圾。
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmOpen(false)} disabled={props.busy}>
+            取消
+          </Button>
+          <Button
+            color="error"
+            variant="contained"
+            disabled={props.busy}
+            onClick={() => {
+              setConfirmOpen(false);
+              props.onDelete?.();
+            }}
+          >
+            确认删除
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Stack>
   );
 }

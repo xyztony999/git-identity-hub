@@ -2,6 +2,7 @@ import React from "react";
 import { Alert, Chip, List, ListItemButton, ListItemText, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { formatTime, SOURCES, sourceLabel } from "../labels";
+import { SourceChip } from "../SourceChip";
 import type { Mailbox, MessageSummary } from "../types";
 
 function listHref(mailbox: Mailbox, source: string | null): string {
@@ -70,12 +71,7 @@ export function InboxPage(props: {
                 primary={row.subject || "无主题"}
                 secondary={
                   <Stack direction="row" spacing={1} sx={{ mt: 0.5, alignItems: "center", flexWrap: "wrap" }}>
-                    <Chip
-                      size="small"
-                      label={sourceLabel(row.source)}
-                      color={row.source === "verify" || row.source === "untrusted" ? "primary" : "default"}
-                      variant="outlined"
-                    />
+                    <SourceChip source={row.source} />
                     {row.spam ? <Chip size="small" label="垃圾" color="warning" variant="outlined" /> : null}
                     <Typography variant="caption" color="text.secondary" component="span">
                       {row.header_from || row.envelope_from || ""}

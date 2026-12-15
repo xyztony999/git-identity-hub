@@ -82,6 +82,10 @@ export default {
       return json(publicMessage({ ...msg, read: 1 }, true));
     }
 
+    if (apiMessage && request.method === "DELETE") {
+      return deleteMessage(env, decodeURIComponent(apiMessage[1]));
+    }
+
     const spamMatch = url.pathname.match(/^\/api\/messages\/([^/]+)\/spam$/);
     if (spamMatch && request.method === "POST") {
       return setSpamFlag(request, env, decodeURIComponent(spamMatch[1]));
@@ -247,6 +251,22 @@ async function listMessages(env: Env, source: MailSource | null, junk: boolean):
   const stmt = source ? env.DB.prepare(sql).bind(spam, source) : env.DB.prepare(sql).bind(spam);
   const { results } = await stmt.all<StoredMessage>();
   return results ?? [];
+}
+
+async function deleteMessage(env: Env, id: string): Promise<Response> {
+  const msg = await env.DB.prepare("SELECT id, r2_key FROM messages WHERE id = ?")
+    .bind(id)
+    .first<{ id: string; r2_key: string | null }>();
+  if (!msg) return json({ message: "账册里找不到这封信。回到列表看最近的记录。" }, 404);
+  if (msg.r2_key) {
+    try {
+      await env.MAIL.delete(msg.r2_key);
+    } catch (err) {
+      console.log(JSON.stringify({ msg: "mail_delete_failed", key: msg.r2_key, err: String(err) }));
+    }
+  }
+  await env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(id).run();
+  return json({ message: "已删除这封信。", deleted: true });
 }
 
 async function setSpamFlag(request: Request, env: Env, id: string): Promise<Response> {
