@@ -13,3 +13,4 @@
 | ADR-07 | 新来信用 Web Push（分类+主题，不写信封地址） | VAPID 密钥、订阅 API |
 | ADR-08 | 公开仓库不提交真实 wrangler.jsonc；Builds 用 `WRANGLER_*` + prepare-wrangler；Actions 只测 | 部署与密钥管理 |
 | ADR-09 | 分类品牌色：GitHub 近黑、Gitee `#C71D23`、npm `#CB3837`；其它中性 | SourceChip 在列表与详情 |
+| ADR-10 | HTTP 保持现网 `/api/...`、`/push/...`、`/m/...`，不改为引擎企业三级路径 `/domain/resource/action` | 已上线同站契约；单 Worker 台账；豁免仅限本 profile；不改线上路由 |
