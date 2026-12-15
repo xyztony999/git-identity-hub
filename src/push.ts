@@ -144,6 +144,8 @@ function sourceLabel(source: string): string {
       return "GitHub";
     case "gitee":
       return "Gitee";
+    case "npm":
+      return "npm";
     case "verify":
       return "验证";
     case "other":

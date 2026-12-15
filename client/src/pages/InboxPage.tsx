@@ -58,7 +58,7 @@ export function InboxPage(props: {
             </>
           ) : (
             <>
-              账册还是空的。把 GitHub 和 Gitee 的公开邮箱设成 {props.identityEmail}。验证信和通知会记在这里。
+              账册还是空的。把 GitHub、Gitee 和 npm 的公开邮箱设成 {props.identityEmail}。验证信和通知会记在这里。
             </>
           )}
         </Alert>

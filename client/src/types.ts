@@ -1,4 +1,4 @@
-export type MailSource = "github" | "gitee" | "verify" | "other" | "untrusted";
+export type MailSource = "github" | "gitee" | "npm" | "verify" | "other" | "untrusted";
 export type ThemeChoice = "light" | "dark" | "system";
 export type Mailbox = "inbox" | "junk";
 
