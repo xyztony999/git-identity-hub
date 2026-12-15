@@ -22,7 +22,7 @@ pipeline:
   - id: reports
     title: 门控与报告
     path: 05-reports
-    status: todo
+    status: partial
 
 reference:
   - title: 业务枚举池
@@ -41,9 +41,9 @@ modules:
       interaction: { status: complete, note: "D4 v1.0" }
       backend: { status: complete, note: "已上线 Worker；本轮只补设计文档" }
       frontend: { status: complete, note: "已上线 MUI SPA；本轮只补设计文档" }
-      validation: { status: todo }
+      validation: { status: partial, note: "Gate1 WARN 已记录；未跑 Gate2" }
     gates:
-      gate1: { status: todo, note: "本 worker 不做 Gate 1" }
+      gate1: { status: pass, note: "WARN G1-03/G1-08；见 05-reports/gate1-inbox-2026-12-15.md" }
       gate2: { status: todo }
   - name: settings
     domain: supporting
@@ -53,8 +53,8 @@ modules:
       interaction: { status: complete, note: "D4 v1.0" }
       backend: { status: complete, note: "已上线" }
       frontend: { status: complete, note: "已上线" }
-      validation: { status: todo }
+      validation: { status: partial, note: "Gate1 WARN 已记录；未跑 Gate2" }
     gates:
-      gate1: { status: todo, note: "本 worker 不做 Gate 1" }
+      gate1: { status: pass, note: "WARN G1-03/G1-08；见 05-reports/gate1-inbox-2026-12-15.md" }
       gate2: { status: todo }
 ---
