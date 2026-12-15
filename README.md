@@ -8,12 +8,12 @@ Cloudflare Worker：用 Email Routing 把 Git 平台邮件收进收件箱，按 
 
 ## 功能
 
-- `email()` 入站 → 分类（github / gitee / verify / other / untrusted）→ D1 索引
+- `email()` 入站 → 分类（github / gitee / npm / verify / other / untrusted）→ D1 索引
 - 原始 eml 写入 KV（账号开通 R2 后可把 `MAIL` 换成 R2）
 - Access 保护的信件列表 / 详情 / 身份页 / 设置页
 - 设置页可改 `user.name`、`user.email`、外观、验证信转发、举报收件人（均为已验证 destination）、浏览器通知
 - 详情页可标记 / 取消垃圾；列表可筛垃圾箱。「举报」先标垃圾，若设置了举报收件人再把原信转到该地址，否则只留在垃圾箱且不外送
-- 入库时可自动标垃圾（DMARC 非 pass、发件域不是 GitHub/Gitee 已知通知域、主题/正文像账号暂停或账单钓鱼）；GitHub/Gitee 通知与验证信不误伤，仍可手动取消垃圾
+- 入库时可自动标垃圾（DMARC 非 pass、发件域不是 GitHub/Gitee/npm 已知通知域、主题/正文像账号暂停或账单钓鱼）；GitHub/Gitee/npm 通知与验证信不误伤，仍可手动取消垃圾
 - 默认不转发。验证信与举报外送都只能到 Cloudflare Email Routing 已验证 destination，不能填公开 git 邮箱
 
 ## 别人怎么部署

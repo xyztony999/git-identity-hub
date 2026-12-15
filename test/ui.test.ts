@@ -67,6 +67,20 @@ describe("inbox", () => {
     assert.match(html, /href="\/"/);
   });
 
+  it("offers an npm filter alongside GitHub and Gitee", () => {
+    const html = render(
+      createElement(InboxPage, {
+        messages: [{ ...sample, id: "33333333-2222-4333-8444-555555555555", source: "npm", subject: "Package published", header_from: "npm <website@npmjs.com>" }],
+        source: "npm",
+        mailbox: "inbox",
+        identityEmail: "git@example.com",
+      }),
+    );
+    assert.match(html, />npm</);
+    assert.match(html, /href="\/\?source=npm"/);
+    assert.match(html, /Package published/);
+  });
+
   it("renders an empty junk mailbox", () => {
     const html = render(createElement(InboxPage, { messages: [], source: null, mailbox: "junk", identityEmail: "git@example.com" }));
     assert.match(html, /垃圾箱是空的/);

@@ -62,7 +62,7 @@ describe("shouldAutoSpam", () => {
     );
   });
 
-  it("does not flag GitHub or Gitee verification mail", () => {
+  it("does not flag GitHub, Gitee, or npm verification mail", () => {
     assert.equal(
       shouldAutoSpam({
         source: "verify",
@@ -83,6 +83,45 @@ describe("shouldAutoSpam", () => {
         envelopeFrom: "bounce@sendcloud.net",
         subject: "激活邮箱",
         text: "请激活你的邮箱",
+        html: null,
+      }),
+      false,
+    );
+    assert.equal(
+      shouldAutoSpam({
+        source: "verify",
+        auth: auth({ dmarc: "none", dkim: "pass", dkimDomain: "npmjs.com" }),
+        headerFrom: "npm <noreply@npmjs.com>",
+        envelopeFrom: "bounce@email.npmjs.com",
+        subject: "Verify your email address",
+        text: "Please confirm your email for npm",
+        html: null,
+      }),
+      false,
+    );
+  });
+
+  it("does not flag npm notifications or npmjs.com senders", () => {
+    assert.equal(
+      shouldAutoSpam({
+        source: "npm",
+        auth: auth({ dmarc: "pass", dkim: "pass", dkimDomain: "npmjs.com" }),
+        headerFrom: "npm <website@npmjs.com>",
+        envelopeFrom: "bounce@email.npmjs.com",
+        subject: "Package published",
+        text: "example@1.0.0 was published",
+        html: null,
+      }),
+      false,
+    );
+    assert.equal(
+      shouldAutoSpam({
+        source: "other",
+        auth: auth({ dmarc: "none", dkim: "pass", dkimDomain: "email.npmjs.com" }),
+        headerFrom: "support@npmjs.com",
+        envelopeFrom: "bounce@email.npmjs.com",
+        subject: "Account suspension notice",
+        text: "Your account will be suspended",
         html: null,
       }),
       false,

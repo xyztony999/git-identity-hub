@@ -107,6 +107,44 @@ describe("classify", () => {
     assert.equal(result.source, "verify");
     assert.equal(result.platform, "gitee");
   });
+
+  it("classifies npm notifications from npmjs.com", () => {
+    const result = classify({
+      authResultsHeaders: [
+        "mx.cloudflare.net; dkim=pass header.d=npmjs.com; spf=pass smtp.mailfrom=npmjs.com; dmarc=pass header.from=npmjs.com",
+      ],
+      headerFrom: "npm <website@npmjs.com>",
+      envelopeFrom: "bounce@email.npmjs.com",
+      subject: "A new version of your package was published",
+      githubRecipient: null,
+      githubRecipientAddress: null,
+      listId: null,
+      cc: null,
+      text: "example@1.2.3 was published to the npm registry",
+      html: null,
+    });
+    assert.equal(result.source, "npm");
+    assert.equal(result.platform, "npm");
+  });
+
+  it("classifies npm email confirmation as verify", () => {
+    const result = classify({
+      authResultsHeaders: [
+        "mx.cloudflare.net; dkim=pass header.d=email.npmjs.com; dmarc=pass header.from=npmjs.com",
+      ],
+      headerFrom: "npm <noreply@npmjs.com>",
+      envelopeFrom: "bounce@email.npmjs.com",
+      subject: "Verify your email address",
+      githubRecipient: null,
+      githubRecipientAddress: null,
+      listId: null,
+      cc: null,
+      text: "Please confirm your email for npm",
+      html: null,
+    });
+    assert.equal(result.source, "verify");
+    assert.equal(result.platform, "npm");
+  });
 });
 
 describe("links", () => {
